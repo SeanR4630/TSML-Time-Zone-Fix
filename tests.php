@@ -149,6 +149,7 @@ function meeting($id, $parent, $source = null, $status = 'publish') {
     $GLOBALS['meta'][$id] = $source === null ? array() : array('data_source' => array($source));
 }
 $class = 'TSML_Time_Zone_Fix';
+$east = 'America/New_York'; $central = 'America/Chicago';
 expect($class::allowed(), 'Administrator with active TSML is allowed');
 $role = 'editor'; expect(!$class::allowed(), 'Editor with delegated capabilities denied'); $role = 'administrator';
 $active = false; expect(!$class::allowed(), 'Inactive TSML denied'); $active = true;
@@ -181,8 +182,8 @@ $east_fixture = feature('America/New_York',array(array(-86,40),array(-86,37.2),a
 $central_fixture = feature('America/Chicago',array(array(-90,35),array(-84,35),array(-84,37.2),array(-86,37.2),array(-86,40),array(-90,40),array(-90,35)));
 $east_id = ingest('eastern.geojson',$east_fixture); $central_id = ingest('central.geojson',$central_fixture);
 expect(!is_wp_error($east_id) && !is_wp_error($central_id) && $class::has_geodata(), 'Multiple independent GeoJSON files can be added');
-foreach (array(array(37.7719, -87.1112, $class::CENTRAL), array(37.056, -85.088, $class::CENTRAL),
-    array(37.343, -85.341, $class::EAST), array(38.25, -85.76, $class::EAST)) as $p) {
+foreach (array(array(37.7719, -87.1112, $central), array(37.056, -85.088, $central),
+    array(37.343, -85.341, $east), array(38.25, -85.76, $east)) as $p) {
     expect($class::lookup($p[0], $p[1]) === $p[2], 'Coordinate lookup: ' . implode(', ', $p));
 }
 expect(is_wp_error($class::lookup('', -85)), 'Missing coordinate rejected');
@@ -190,20 +191,20 @@ expect(is_wp_error($class::lookup(100, 500)), 'Out of range rejected');
 expect(is_wp_error($class::lookup(37, -120)), 'Coordinates outside uploaded coverage are unresolved');
 $ring = array(array(0,0), array(10,0), array(10,10), array(0,10), array(0,0));
 expect($class::in_ring(5,5,$ring) === 1 && $class::in_ring(15,5,$ring) === 0 && $class::in_ring(0,5,$ring) === -1, 'Inside, outside, and boundary detection');
-expect($class::canonical('America/Indiana/Tell_City') === $class::CENTRAL, 'Tell City is classified Central');
-expect($class::canonical('America/New_York') === $class::EAST, 'Correct Eastern alias recognized');
+expect($class::timezone_identifier('America/Indiana/Tell_City') === 'America/Indiana/Tell_City', 'Tell City identifier is preserved rather than mapped to Chicago');
+expect($class::timezone_identifier('America/New_York') === $east, 'New York identifier is preserved exactly');
 
-location(1,37.7719,-87.1112,$class::EAST); meeting(101,1); meeting(102,1,'');
-location(2,37.7719,-87.1112,$class::CENTRAL); meeting(103,2);
+location(1,37.7719,-87.1112,$east); meeting(101,1); meeting(102,1,'');
+location(2,37.7719,-87.1112,$central); meeting(103,2);
 location(3,37.343,-85.341,null); meeting(104,3);
 location(4,37.343,-85.341,'America/Indiana/Tell_City'); meeting(105,4);
 location(5,'',-85,null); meeting(106,5);
-location(6,37.7719,-87.1112,$class::EAST); meeting(107,6,'https://external.test');
-location(7,37.7719,-87.1112,$class::EAST); meeting(108,7); meeting(109,7,'external');
+location(6,37.7719,-87.1112,$east); meeting(107,6,'https://external.test');
+location(7,37.7719,-87.1112,$east); meeting(108,7); meeting(109,7,'external');
 meeting(110,0);
 location(9,37.343,-85.341,'America/New_York'); meeting(111,9);
-location(10,37.7719,-87.1112,$class::EAST); meeting(112,10,'  ');
-location(11,37.7719,-87.1112,$class::EAST); meeting(113,11,'0');
+location(10,37.7719,-87.1112,$east); meeting(112,10,'  ');
+location(11,37.7719,-87.1112,$east); meeting(113,11,'0');
 location(12,37.343,-85.341,null,'draft'); meeting(114,12,null,'draft');
 meeting(115,1,null,'trash');
 $before = serialize($meta); $preview = $class::report();
@@ -215,10 +216,10 @@ expect(!isset($preview['rows'][6]) && !isset($preview['rows'][7]) && !isset($pre
 expect($preview['rows'][3]['city'] === 'Campbellsville' && $preview['rows'][3]['state'] === 'KY', 'City and state parsed for display');
 $meta[1]['latitude'][0] = 37.77;
 $meta[104]['data_source'] = array('newly-imported');
-$meta[4]['timezone'] = array($class::EAST);
+$meta[4]['timezone'] = array($east);
 $result = $class::correct($preview);
 expect($result['updated'] === 2 && $result['skipped'] === 3 && $result['failed'] === 0, 'Only unchanged preview rows updated; changed coordinates/source/timezone skipped');
-expect($meta[10]['timezone'] === array($class::CENTRAL) && $meta[12]['timezone'] === array($class::EAST), 'Writes use consistent Central/Eastern identifiers');
+expect($meta[10]['timezone'] === array($central) && $meta[12]['timezone'] === array($east), 'Writes use exact identifiers from the matched GeoJSON features');
 expect($cache_rebuilds === 1, 'TSML cache rebuilt after correction');
 $result = $class::correct($class::report());
 expect($result['failed'] === 0 && !$class::report()['rows'], 'Re-running report after corrections has no remaining correctable locations');
@@ -253,7 +254,7 @@ expect(strpos($html, '<button disabled>Correct Timezones</button>') !== false, '
 $empty = $class::report(); $transients['tsmltzf_preview_1'] = $empty;
 ob_start(); $class::page(); $html = ob_get_clean();
 expect(strpos($html, 'No automatically correctable locations remain.') !== false && strpos($html, '<button disabled>Correct Timezones</button>') !== false, 'No-mismatch report shows explanation and disabled button');
-$meta[1]['timezone'] = array($class::EAST); $transients['tsmltzf_preview_1'] = $class::report();
+$meta[1]['timezone'] = array($east); $transients['tsmltzf_preview_1'] = $class::report();
 ob_start(); $class::page(); $html = ob_get_clean();
 expect(strpos($html, '<button >Correct Timezones</button>') !== false && strpos($html,'Filtering counts') !== false, 'Report renders results/counts and enables correction');
 $_SERVER['REQUEST_METHOD'] = 'POST'; $role = 'editor'; $denied = false;
@@ -276,13 +277,13 @@ expect(isset($actions['wp_after_insert_post']) && isset($actions['added_post_met
 location(200,37.7719,-87.1112,null); meeting(201,200);
 do_action('wp_after_insert_post',200,get_post(200),false,null);
 update_post_meta(200,'latitude',37.7719);
-add_post_meta(200,'timezone',$class::EAST,true);
-expect($meta[200]['timezone'] === array($class::EAST), 'Save event queues work without changing intermediate TSML values');
+add_post_meta(200,'timezone',$east,true);
+expect($meta[200]['timezone'] === array($east), 'Save event queues work without changing intermediate TSML values');
 $cache_before = $cache_rebuilds;
 do_action('shutdown'); $history = get_option($class::HISTORY);
-expect($meta[200]['timezone'] === array($class::CENTRAL) && count($history) === 1 && $cache_rebuilds === $cache_before+1,
+expect($meta[200]['timezone'] === array($central) && count($history) === 1 && $cache_rebuilds === $cache_before+1,
     'End-of-request check corrects a newly created location once and refreshes cache');
-expect($history[0]['old_timezone'] === $class::EAST && $history[0]['new_timezone'] === $class::CENTRAL
+expect($history[0]['old_timezone'] === $east && $history[0]['new_timezone'] === $central
     && $history[0]['trigger'] === 'save_hook' && $history[0]['user_id'] === 1
     && in_array('added_post_meta',$history[0]['hooks'],true), 'Save-hook history stores before/after timezone, method, user, and originating hooks');
 do_action('shutdown');
@@ -291,50 +292,50 @@ expect(count(get_option($class::HISTORY)) === 1, 'Own timezone correction cannot
 update_post_meta(200,'latitude',37.343);
 update_post_meta(200,'longitude',-85.341);
 do_action('shutdown');
-expect($meta[200]['timezone'] === array($class::EAST) && count(get_option($class::HISTORY)) === 2,
+expect($meta[200]['timezone'] === array($east) && count(get_option($class::HISTORY)) === 2,
     'Coordinate edits use the final coordinate pair and add one history entry');
 delete_post_meta(200,'timezone'); do_action('shutdown'); $history = get_option($class::HISTORY);
-expect(end($history)['old_timezone'] === null && $meta[200]['timezone'] === array($class::EAST), 'Deleted/missing timezone is repaired and logged distinctly');
+expect(end($history)['old_timezone'] === null && $meta[200]['timezone'] === array($east), 'Deleted/missing timezone is repaired and logged distinctly');
 update_post_meta(200,'timezone',''); do_action('shutdown'); $history = get_option($class::HISTORY);
-expect(end($history)['old_timezone'] === '' && $meta[200]['timezone'] === array($class::EAST), 'Blank timezone is repaired and recorded as blank');
+expect(end($history)['old_timezone'] === '' && $meta[200]['timezone'] === array($east), 'Blank timezone is repaired and recorded as blank');
 
-location(210,37.7719,-87.1112,$class::EAST); meeting(211,210);
+location(210,37.7719,-87.1112,$east); meeting(211,210);
 do_action('wp_after_insert_post',211,get_post(211),false,null);
 add_post_meta(211,'data_source','https://external.test/feed',true);
 $history_count = count(get_option($class::HISTORY)); do_action('shutdown');
-expect($meta[210]['timezone'] === array($class::EAST) && count(get_option($class::HISTORY)) === $history_count,
+expect($meta[210]['timezone'] === array($east) && count(get_option($class::HISTORY)) === $history_count,
     'Import completed later in request is recognized as external and not corrected');
-location(220,37.7719,-87.1112,$class::EAST); meeting(221,220); meeting(222,220,'external');
+location(220,37.7719,-87.1112,$east); meeting(221,220); meeting(222,220,'external');
 do_action('wp_after_insert_post',220,get_post(220),true,null); do_action('shutdown');
-expect($meta[220]['timezone'] === array($class::EAST) && get_option($class::SAVE_LAST)['unresolved'] === 1,
+expect($meta[220]['timezone'] === array($east) && get_option($class::SAVE_LAST)['unresolved'] === 1,
     'Shared imported/local location remains a manual-review issue on save');
-location(230,37.7719,-87.1112,$class::EAST); meeting(231,230);
-update_post_meta(200,'timezone',$class::CENTRAL); do_action('shutdown');
-expect($meta[230]['timezone'] === array($class::EAST), 'Save hook corrects affected IDs only, not unrelated existing problems');
+location(230,37.7719,-87.1112,$east); meeting(231,230);
+update_post_meta(200,'timezone',$central); do_action('shutdown');
+expect($meta[230]['timezone'] === array($east), 'Save hook corrects affected IDs only, not unrelated existing problems');
 
-update_post_meta(200,'timezone',$class::CENTRAL); $auto->invoke(null,false); do_action('shutdown');
-expect($meta[200]['timezone'] === array($class::CENTRAL), 'Disabling option cancels pending save corrections');
+update_post_meta(200,'timezone',$central); $auto->invoke(null,false); do_action('shutdown');
+expect($meta[200]['timezone'] === array($central), 'Disabling option cancels pending save corrections');
 $auto->invoke(null,true); $roles_by_id = array(1 => 'administrator',2 => 'editor'); $uid = 2; $role = 'editor';
-update_post_meta(200,'timezone',$class::CENTRAL); do_action('shutdown'); $history = get_option($class::HISTORY);
-expect($meta[200]['timezone'] === array($class::EAST) && end($history)['user_id'] === 2 && end($history)['authorized_by'] === 1,
+update_post_meta(200,'timezone',$central); do_action('shutdown'); $history = get_option($class::HISTORY);
+expect($meta[200]['timezone'] === array($east) && end($history)['user_id'] === 2 && end($history)['authorized_by'] === 1,
     'Permitted editor saves use the enabling administrator policy and record both identities');
-$roles_by_id[1] = 'editor'; update_post_meta(200,'timezone',$class::CENTRAL); do_action('shutdown');
-expect($meta[200]['timezone'] === array($class::CENTRAL), 'Revoked enabling administrator prevents save-time correction');
+$roles_by_id[1] = 'editor'; update_post_meta(200,'timezone',$central); do_action('shutdown');
+expect($meta[200]['timezone'] === array($central), 'Revoked enabling administrator prevents save-time correction');
 $roles_by_id = array(); $uid = 1; $role = 'administrator'; $auto->invoke(null,true);
 
-$policy_excluded = array(200); update_post_meta(200,'timezone',$class::CENTRAL); do_action('shutdown');
-expect($meta[200]['timezone'] === array($class::CENTRAL) && !isset($class::report()['rows'][200]),
+$policy_excluded = array(200); update_post_meta(200,'timezone',$central); do_action('shutdown');
+expect($meta[200]['timezone'] === array($central) && !isset($class::report()['rows'][200]),
     'Organization ownership filter is respected by report and save-time corrections'); $policy_excluded = array();
 
-update_post_meta(200,'timezone',$class::CENTRAL);
+update_post_meta(200,'timezone',$central);
 $options[$class::LOCK] = array('token' => 'busy-worker', 'until' => time()+300);
 do_action('shutdown');
-expect(isset($events['retry']) && $meta[200]['timezone'] === array($class::CENTRAL), 'Busy correction queues a save-time retry without making an unlocked write');
+expect(isset($events['retry']) && $meta[200]['timezone'] === array($central), 'Busy correction queues a save-time retry without making an unlocked write');
 $queue = $events['retry']->args[0]; unset($events['retry']); delete_option($class::LOCK);
 $class::retry_save($queue);
-expect($meta[200]['timezone'] === array($class::EAST), 'Deferred save retry applies the queued correction');
-update_post_meta(200,'timezone',$class::CENTRAL); $auto->invoke(null,false); $class::retry_save($queue);
-expect($meta[200]['timezone'] === array($class::CENTRAL) && !isset($events['retry']), 'Disabled save policy prevents deferred corrections and clears retries');
+expect($meta[200]['timezone'] === array($east), 'Deferred save retry applies the queued correction');
+update_post_meta(200,'timezone',$central); $auto->invoke(null,false); $class::retry_save($queue);
+expect($meta[200]['timezone'] === array($central) && !isset($events['retry']), 'Disabled save policy prevents deferred corrections and clears retries');
 
 // No history entry for a failed metadata write; every correction method logs.
 $preview = $class::report(); $preview['rows'] = array_intersect_key($preview['rows'],array(230=>true));
@@ -428,7 +429,7 @@ $delete->invoke(null,'../../incoming.json');
 expect($class::geodata_files() === $before && file_exists($test_upload_dir.'/incoming.json'), 'Deletion accepts registered IDs only, not arbitrary paths');
 
 // New files invalidate old previews even if the old target timezone agrees.
-$posts = $meta = array(); location(300,37.7719,-87.1112,$class::EAST); meeting(301,300);
+$posts = $meta = array(); location(300,37.7719,-87.1112,$east); meeting(301,300);
 $preview = $class::report();
 $square = array(array(0,0),array(10,0),array(10,10),array(0,10),array(0,0));
 $extra = ingest('other.geojson',feature('Europe/Berlin',$square));
@@ -480,8 +481,8 @@ $collection = array('type'=>'FeatureCollection','features'=>array(feature('Ameri
 $id2 = ingest('collection.json',$collection);
 expect(!is_wp_error($id2) && $class::lookup(5,5) === 'America/Los_Angeles' && $class::lookup(30.5,30.5) === 'America/Phoenix',
     'FeatureCollection accepts multiple valid time zones, including non-DST Arizona');
-expect($class::canonical('US/Pacific') === 'America/Los_Angeles' && $class::canonical('Pacific/Honolulu') === 'Pacific/Honolulu',
-    'National/global timezone support includes US aliases and Hawaii');
+expect($class::timezone_identifier('US/Pacific') === 'US/Pacific' && $class::timezone_identifier('Pacific/Honolulu') === 'Pacific/Honolulu',
+    'Valid IANA aliases and Hawaii identifiers are accepted without replacement');
 // Cache corruption is checked on a fresh load, as on the next PHP request.
 $compiled = $test_upload_dir.'/tsml-time-zone-fix-geodata/'.$id2.'.lookup.json'; $original_cache = file_get_contents($compiled);
 file_put_contents($compiled,'{}'); fresh_geometry_cache();
@@ -491,6 +492,72 @@ $original = $test_upload_dir.'/tsml-time-zone-fix-geodata/'.$id.'.geojson'; unli
 expect(count($class::geodata_files(true)) === 2 && count($class::geodata_files()) === 1,
     'Missing original files remain deletable in the listing but are excluded from active coverage');
 
+
+
+// Exact GeoJSON tzid storage, including pre-1.3.0 compiled uploads.
+$identifiers = array('America/New_York','America/Kentucky/Louisville','America/Detroit',
+    'America/Indiana/Tell_City','America/Chicago','US/Pacific');
+$preserved = true;
+foreach ($identifiers as $identifier) { $preserved = $preserved && $class::timezone_identifier($identifier) === $identifier; }
+expect($preserved, 'Identifier validation preserves every supplied IANA region/alias without organization-specific mappings');
+$compiled_feature = $class::validate_geodata(json_encode(feature('America/New_York',$square)));
+expect($compiled_feature['polygons'][0]['zone'] === 'America/New_York'
+    && $compiled_feature['polygons'][0]['source_zone'] === 'America/New_York', 'New York is compiled as New York, not Louisville');
+$compiled_feature = $class::validate_geodata(json_encode(feature('America/Indiana/Tell_City',$square)));
+expect($compiled_feature['polygons'][0]['zone'] === 'America/Indiana/Tell_City', 'Tell City is compiled without conversion to Chicago');
+$compiled_feature = $class::validate_geodata(json_encode(feature('US/Pacific',$square)));
+expect($compiled_feature['polygons'][0]['zone'] === 'US/Pacific', 'A valid uploaded alias is also retained exactly');
+drop_geodata(); $posts = $meta = array();
+$new_york_box = array(array(-80,40),array(-70,40),array(-70,45),array(-80,45),array(-80,40));
+$ny_id = ingest('exact-new-york.geojson',feature('America/New_York',$new_york_box));
+$cache_path = $test_upload_dir.'/tsml-time-zone-fix-geodata/'.$ny_id.'.lookup.json';
+$legacy_cache = json_decode(file_get_contents($cache_path),true);
+foreach ($legacy_cache['polygons'] as &$polygon) { $polygon['zone'] = 'America/Kentucky/Louisville'; } unset($polygon);
+$legacy_cache_json = json_encode($legacy_cache); file_put_contents($cache_path,$legacy_cache_json);
+$registry = get_option($class::GEODATA); $registry[$ny_id]['hash'] = hash('sha256',$legacy_cache_json);
+update_option($class::GEODATA,$registry); fresh_geometry_cache();
+expect($class::lookup(42,-74) === 'America/New_York', 'Existing normalized caches resolve their retained original source_zone without re-upload');
+location(400,42,-74,'America/Kentucky/Louisville'); meeting(401,400);
+location(402,42,-74,'America/New_York'); meeting(403,402);
+location(404,42,-74,'US/Eastern'); meeting(405,404);
+$preview = $class::report();
+expect(isset($preview['rows'][400],$preview['rows'][404]) && !isset($preview['rows'][402])
+    && $preview['rows'][400]['correct'] === 'America/New_York', 'Reports require exact source identity even when stored identifiers share current clock rules');
+$result = $class::correct($preview); $history = get_option($class::HISTORY);
+expect($result['updated'] === 2 && $meta[400]['timezone'] === array('America/New_York')
+    && $meta[404]['timezone'] === array('America/New_York'), 'Manual corrections store the original tzid from pre-existing uploads exactly');
+$matched_log = array_values(array_filter($history,function ($entry) { return $entry['location_id'] === 400; }));
+expect(end($matched_log)['old_timezone'] === 'America/Kentucky/Louisville'
+    && end($matched_log)['new_timezone'] === 'America/New_York', 'History records the exact previous and matched identifiers');
+expect(!$class::report()['rows'], 'Fresh report excludes locations after their exact identifiers are saved');
+$tell_city_box = array(array(-88,37),array(-86,37),array(-86,39),array(-88,39),array(-88,37));
+$tc_id = ingest('exact-tell-city.geojson',feature('America/Indiana/Tell_City',$tell_city_box));
+location(410,37.95,-86.77,'America/Chicago'); meeting(411,410);
+$save->invoke(null,true,'weekly'); unset($events['weekly']); $class::cron('weekly'); $history = get_option($class::HISTORY);
+expect($meta[410]['timezone'] === array('America/Indiana/Tell_City')
+    && end($history)['trigger'] === 'scheduled' && end($history)['new_timezone'] === 'America/Indiana/Tell_City',
+    'Scheduled corrections store Tell City exactly rather than normalizing to Chicago');
+$auto->invoke(null,true); update_post_meta(400,'timezone','America/Kentucky/Louisville'); $class::flush_save_queue();
+$history = get_option($class::HISTORY);
+expect($meta[400]['timezone'] === array('America/New_York')
+    && end($history)['trigger'] === 'save_hook' && end($history)['new_timezone'] === 'America/New_York',
+    'Save-hook corrections use exact source identifiers and log them');
+$auto->invoke(null,false); $meta[400]['timezone'] = array('America/Kentucky/Louisville');
+$old_preview = $class::report(); $old_revision = array();
+foreach ($class::geodata_files() as $id=>$file) { $old_revision[] = array($id,$file['hash']); }
+$old_preview['geodata_revision'] = hash('sha256',wp_json_encode($old_revision));
+$blocked = false; $writes_before = $writes;
+try { $class::correct($old_preview); } catch (RuntimeException $e) { $blocked = strpos($e->getMessage(),'Geodata files have changed') !== false; }
+expect($blocked && $writes === $writes_before, 'Pre-upgrade previews are invalidated by the exact-identifier policy without applying normalized targets');
+// Never silently fall back to an old normalized value if source provenance is missing.
+$without_source = $legacy_cache;
+foreach ($without_source['polygons'] as &$polygon) { unset($polygon['source_zone']); } unset($polygon);
+$json = json_encode($without_source); file_put_contents($cache_path,$json);
+$registry = get_option($class::GEODATA); $registry[$ny_id]['hash'] = hash('sha256',$json);
+update_option($class::GEODATA,$registry); fresh_geometry_cache();
+expect(is_wp_error($class::lookup(42,-74)), 'A cache missing its original source identifier is rejected, never normalized as a fallback');
+file_put_contents($cache_path,$legacy_cache_json); $registry[$ny_id]['hash'] = hash('sha256',$legacy_cache_json);
+update_option($class::GEODATA,$registry); fresh_geometry_cache();
 
 // History identity display and compatibility with older ID-only records.
 $identity = private_method('history_user_name');

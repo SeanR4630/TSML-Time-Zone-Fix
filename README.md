@@ -1,6 +1,6 @@
 # TSML Time Zone Fix
 
-**Version 1.2.1** · WordPress PHP snippet and optional plugin for [12 Step Meeting List (TSML)](https://wordpress.org/plugins/12-step-meeting-list/).
+**Version 1.3.0** · WordPress PHP snippet and optional plugin for [12 Step Meeting List (TSML)](https://wordpress.org/plugins/12-step-meeting-list/).
 
 Adds **Meetings → Time Zone Fix** so administrators can find and correct missing or incorrect location timezones using each location's coordinates and administrator-uploaded GeoJSON boundaries.
 
@@ -8,8 +8,8 @@ Adds **Meetings → Time Zone Fix** so administrators can find and correct missi
 
 - [Installation and updates](INSTALLATION.md)
 - [Usage instructions](USAGE.md)
-- [U.S. GeoJSON file selection](docs/US-GEODATA.md)
-- [Technical details and integration hooks](docs/TECHNICAL.md)
+- [U.S. GeoJSON file selection](US-GEODATA.md)
+- [Technical details and integration hooks](TECHNICAL.md)
 - [Validation and test coverage](VALIDATION.md)
 - [Version history](CHANGELOG.md)
 
@@ -25,6 +25,7 @@ Use one installation method at a time. Replace an older snippet instead of activ
 
 - Administrator-only console with validated multiple-file geodata upload and per-file deletion.
 - No embedded boundaries, automatic lookup fallback, or runtime HTTP service. Corrections and reports are inactive until usable geodata is uploaded.
+- Exact matched GeoJSON `properties.tzid` stored without regional normalization or alias replacement. Existing 1.2.x uploads remain usable.
 - Separate GeoJSON files checked in upload order. Coverage can be regional, nationwide, or international, depending on the files supplied.
 - Local-meeting timezone reports with counts and manual corrections; imported/shared-source locations remain protected.
 - Optional corrections after meeting/location saves, plus independent daily, weekly, or calendar-month scheduling.

@@ -1,7 +1,7 @@
 /**
  * Plugin Name: Time Zone Fix
  * Description: Administrator-only local TSML timezone reports, corrections, and optional scheduling.
- * Version: 1.2.1
+ * Version: 1.3.0
  * License: GPL-2.0-or-later
  * Requires at least: 5.7
  * Requires PHP: 7.4
@@ -39,6 +39,9 @@
  * antimeridian crossings. Files are tested in upload order; first match wins.
  * No embedded boundaries or fallback. No correction/report/automation runs
  * until at least one uploaded, validated file is present and readable.
+ * Store the matched feature's properties.tzid exactly; no organization-specific
+ * timezone mappings or alias replacements are applied. Existing compiled
+ * uploads retain their original tzid in source_zone and need no re-upload.
  * Data licensing/attribution remains with its source; Geoapify boundaries
  * derive from OpenStreetMap/Timezone Boundary Builder under ODbL 1.0.
  */
@@ -65,8 +68,6 @@ final class TSML_Time_Zone_Fix {
     const MAX_FILE_BYTES = 8388608; // 8 MiB per original GeoJSON file.
     const MAX_BATCH_BYTES = 33554432; // 32 MiB per upload request.
     const MAX_CACHE_BYTES = 8388608;
-    const EAST = 'America/Kentucky/Louisville';
-    const CENTRAL = 'America/Chicago';
     const STATUSES = array('publish', 'draft', 'pending', 'private', 'future');
     private static $queued = array();
     private static $dirty_meetings = array();
@@ -184,7 +185,8 @@ final class TSML_Time_Zone_Fix {
     private static function geodata_revision() {
         $revision = array();
         foreach (self::geodata_files() as $id => $file) { $revision[] = array($id, $file['hash']); }
-        return hash('sha256', wp_json_encode($revision));
+        // Invalidate previews made before exact-identifier storage was enabled.
+        return hash('sha256', wp_json_encode(array('tzid_policy' => 'exact-geodata-v1', 'files' => $revision)));
     }
 
     /** Pure GeoJSON validation/compilation. Compact binary coordinate strings
@@ -207,7 +209,7 @@ final class TSML_Time_Zone_Fix {
                     || empty($feature['properties']['tzid']) || !is_string($feature['properties']['tzid'])) {
                     throw new RuntimeException('Every feature must specify properties.tzid as an IANA time zone identifier.');
                 }
-                $zone = self::canonical($feature['properties']['tzid']);
+                $zone = self::timezone_identifier($feature['properties']['tzid']);
                 if (!$zone) { throw new RuntimeException('Unknown IANA time zone: ' . $feature['properties']['tzid']); }
                 $geometry = isset($feature['geometry']) ? $feature['geometry'] : array();
                 if (!is_array($geometry) || !isset($geometry['type']) || empty($geometry['coordinates']) || !is_array($geometry['coordinates'])) {
@@ -630,35 +632,12 @@ final class TSML_Time_Zone_Fix {
         return array($index, $counts);
     }
 
-    /** Preserve already-correct US Eastern/Central IANA aliases. New writes
-     * always use the site's established Louisville/Chicago field values. */
-    public static function canonical($value) {
-        $east = array(self::EAST, 'America/New_York', 'America/Detroit',
-            'America/Kentucky/Monticello', 'America/Indiana/Indianapolis',
-            'America/Indiana/Marengo', 'America/Indiana/Petersburg',
-            'America/Indiana/Vevay', 'America/Indiana/Vincennes',
-            'America/Indiana/Winamac', 'America/Indianapolis', 'America/Louisville',
-            'America/Fort_Wayne', 'US/Eastern', 'US/Michigan', 'US/East-Indiana');
-        $central = array(self::CENTRAL, 'America/Indiana/Tell_City',
-            'America/Indiana/Knox', 'America/Knox_IN', 'US/Central', 'US/Indiana-Starke',
-            'America/Menominee', 'America/North_Dakota/Center',
-            'America/North_Dakota/New_Salem', 'America/North_Dakota/Beulah');
-        if (in_array($value, $east, true)) {
-            return self::EAST;
-        }
-        if (in_array($value, $central, true)) { return self::CENTRAL; }
-        $aliases = array('US/Mountain' => 'America/Denver', 'US/Pacific' => 'America/Los_Angeles',
-            'US/Arizona' => 'America/Phoenix', 'US/Alaska' => 'America/Anchorage',
-            'US/Aleutian' => 'America/Adak', 'US/Hawaii' => 'Pacific/Honolulu', 'Etc/UTC' => 'UTC');
-        if (is_string($value) && isset($aliases[$value])) { $value = $aliases[$value]; }
+    /** Validate an IANA identifier without changing its spelling or identity.
+     * Shared present-day offsets do not make different IANA regions identical. */
+    public static function timezone_identifier($value) {
         static $valid = null;
         if ($valid === null) { $valid = array_fill_keys(DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true); }
         return is_string($value) && isset($valid[$value]) ? $value : null;
-    }
-
-    private static function label($value) {
-        $zone = self::canonical($value);
-        return $zone === self::EAST ? 'Eastern' : ($zone === self::CENTRAL ? 'Central' : ($zone ?: 'Unset / invalid'));
     }
 
     /** Display-only address parsing; geography is NEVER inferred from text. */
@@ -725,7 +704,11 @@ final class TSML_Time_Zone_Fix {
                     if ($hit < 0) { return new WP_Error('boundary', 'Coordinates lie on a time zone boundary; review manually.'); }
                     if ($hit) { continue 2; }
                 }
-                return $polygon['zone'];
+                // Older uploads may have a normalized zone value in their
+                // compiled cache. source_zone preserves the actual GeoJSON
+                // tzid, so use it for both existing and new uploads.
+                $zone = self::timezone_identifier(isset($polygon['source_zone']) ? $polygon['source_zone'] : null);
+                return $zone ?: new WP_Error('geodata', 'The uploaded cache is missing its original time zone identifier. Delete and upload this file again: ' . $file['name']);
             }
         }
         return new WP_Error('not_found', 'No uploaded time zone file contains these coordinates. Add the required geodata file or review manually.');
@@ -767,7 +750,7 @@ final class TSML_Time_Zone_Fix {
             }
             if ($links['external']) {
                 $counts['shared_locations']++;
-                if (!$problem && self::canonical($current) === $row['correct']) {
+                if (!$problem && $current === $row['correct']) {
                     $counts['already_correct']++;
                     continue;
                 }
@@ -781,7 +764,7 @@ final class TSML_Time_Zone_Fix {
             if ($problem) {
                 $row['problem'] = $problem;
                 $issues[] = $row; $counts['unresolved']++;
-            } elseif (self::canonical($current) === $row['correct']) {
+            } elseif ($current === $row['correct']) {
                 $counts['already_correct']++;
             } else {
                 $rows[$id] = $row;
@@ -1167,10 +1150,10 @@ final class TSML_Time_Zone_Fix {
         foreach ($rows as $row) {
             echo '<tr><td>' . esc_html($row['name']) . ' (#' . esc_html($row['id']) . ')<br><small>' . esc_html($row['address']) . '</small></td>';
             echo '<td>' . esc_html($row['city']) . '</td><td>' . esc_html($row['state']) . '</td>';
-            echo '<td>' . esc_html($row['local_meetings']) . '</td><td>' . esc_html(self::label($row['current'])) . '<br><code>';
+            echo '<td>' . esc_html($row['local_meetings']) . '</td><td><code>';
             echo esc_html($row['current'] !== '' ? $row['current'] : '(unset)') . '</code></td><td>';
             if (isset($row['correct'])) {
-                echo esc_html(self::label($row['correct'])) . '<br><code>' . esc_html($row['correct']) . '</code>';
+                echo '<code>' . esc_html($row['correct']) . '</code>';
             } else { echo 'Unresolved'; }
             echo '</td>';
             if ($issues) { echo '<td>' . esc_html($row['problem']) . '</td>'; }
@@ -1253,7 +1236,7 @@ final class TSML_Time_Zone_Fix {
         echo '<p>Find and correct location timezone metadata using the stored latitude and longitude and uploaded timezone boundaries. Report generation does not change meeting/location values.</p>';
         echo '<ol><li>Click <strong>Generate local meeting timezone report</strong>.</li><li>Review the locations and counts below.</li><li>Click <strong>Correct Timezones</strong> to apply only the listed corrections.</li><li>Generate the report again to confirm that no further locations need correction.</li></ol>';
         echo '<p>Scope: published, draft, pending, private, and scheduled meetings/locations; trash and auto-drafts are excluded. Local means no nonempty raw <code>data_source</code> metadata. Each unique location is updated once, regardless of its meeting count. Locations shared with imported meetings that need correction are listed for manual review. Already-correct time zones are excluded.</p>';
-        echo '<p>New values use the IANA time zone from the first matching uploaded file. For compatibility, US Eastern aliases use <code>' . esc_html(self::EAST) . '</code> and US Central aliases use <code>' . esc_html(self::CENTRAL) . '</code>. Other IANA time zones are supported. Missing/invalid coordinates, boundary points, or locations outside the uploaded coverage are reported for manual review.</p>';
+        echo '<p>New values are stored exactly as the matched GeoJSON feature\'s <code>properties.tzid</code>, without regional mappings or alias replacements. An existing value is excluded only when it exactly matches that identifier; two regions sharing current clock rules can still have different identifiers. Missing/invalid coordinates, boundary points, or locations outside the uploaded coverage are reported for manual review.</p>';
         self::form_start('report');
         submit_button('Generate local meeting timezone report', 'secondary');
         echo '</form><div aria-live="polite">';

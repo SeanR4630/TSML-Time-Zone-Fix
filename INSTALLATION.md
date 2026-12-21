@@ -5,7 +5,7 @@ TSML Time Zone Fix can run either as a Code Snippets PHP snippet or as a normal 
 ## Requirements
 
 - WordPress 5.7 or later; PHP 7.4 or later with JSON and binary `pack`/`unpack` support. Use higher versions when your TSML installation requires them.
-- Active **12 Step Meeting List (TSML)**. Tested interfaces correspond to TSML 3.19.22; see the PHP header and [technical guide](docs/TECHNICAL.md).
+- Active **12 Step Meeting List (TSML)**. Tested interfaces correspond to TSML 3.19.22; see the PHP header and [technical guide](TECHNICAL.md).
 - A WordPress administrator account with `manage_options` and access to **Meetings**.
 - A writable WordPress uploads directory and PHP HTTP file uploads enabled.
 - One or more extracted timezone-boundary GeoJSON files. No data is embedded and no API key is needed.
@@ -40,7 +40,7 @@ For an existing installation with the same plugin folder, WordPress can replace 
 5. In **Time Zone Geodata**, select the extracted files and click **Upload Geodata Files**.
 6. Check the file list for availability. Generate a report to verify coverage before enabling automatic correction.
 
-Files are individual IANA regions, not whole states or broad clock labels. New York's file does not replace every other Eastern-time file. See [U.S. file selection](docs/US-GEODATA.md) and the [usage guide](USAGE.md).
+Files are individual IANA regions, not whole states or broad clock labels. New York's file does not replace every other Eastern-time file. See [U.S. file selection](US-GEODATA.md) and the [usage guide](USAGE.md).
 
 Supported input: GeoJSON Feature or FeatureCollection, Polygon/MultiPolygon geometry, and an IANA time zone in `properties.tzid`. Limits are 8 MiB per file, 32 MiB per batch, 20 files per request, and 512 registered files. Server upload/memory limits can be lower.
 
@@ -49,7 +49,8 @@ Supported input: GeoJSON Feature or FeatureCollection, Polygon/MultiPolygon geom
 - Existing history and setting identifiers are preserved for in-place updates.
 - Version 1.2.0 and later require uploaded geodata; the old embedded regional boundaries are no longer used.
 - Older ID-only history entries resolve names through WordPress. New entries retain names captured when corrections occur.
-- Generate a new report after updating code or changing geodata.
+- Version 1.3.0 preserves the exact matched GeoJSON identifier. Existing 1.2.x geodata uploads remain usable without re-uploading. A fresh report can list identifiers previously treated as equivalent, such as Louisville versus New York, for correction to the exact source value.
+- Generate a new report after updating code or changing geodata; pre-1.3.0 previews are invalidated.
 - Recheck the two independent automatic settings after geodata is available.
 
 ## Disable or remove

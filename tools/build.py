@@ -13,7 +13,7 @@ files = [
     'tsml-time-zone-fix.php', 'tsml-time-zone-fix.snippet.txt',
     'README.md', 'INSTALLATION.md', 'USAGE.md', 'CHANGELOG.md',
     'LICENSE', 'BOUNDARY-LICENSE.txt', 'VALIDATION.md',
-    'docs/TECHNICAL.md', 'docs/US-GEODATA.md',
+    'TECHNICAL.md', 'US-GEODATA.md',
 ]
 archive = root / 'tsml-time-zone-fix.zip'
 with ZipFile(archive, 'w') as bundle:

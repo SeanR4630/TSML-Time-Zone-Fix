@@ -17,7 +17,7 @@ America__Kentucky__Monticello.geojson
 America__Chicago.geojson
 ```
 
-For nationwide coverage, see [the 29 files covering the 50 states and Washington, D.C.](docs/US-GEODATA.md).
+For nationwide coverage, see [the 29 files covering the 50 states and Washington, D.C.](US-GEODATA.md).
 
 An unmatched location is left unchanged and listed for manual review. Exact boundary points are also left for review. Additional files can be uploaded later. Adding or deleting a file invalidates old reports. To move a file to the end of lookup order, delete and re-upload it.
 
@@ -31,7 +31,7 @@ The report checks published, draft, pending, private, and scheduled TSML meeting
 
 Counts separate meeting instances from unique locations. A location used by multiple local meetings is listed and corrected once. Already-correct values are excluded from the correction list. Missing/malformed coordinates, missing coverage, and other lookup issues appear separately for manual review.
 
-The dataset determines timezone geography, not intergroup source ownership. Each responsible intergroup should maintain its own meetings; locations without an intergroup are maintained by the organization responsible for the local listing. An organization-specific ownership filter can further restrict corrections; see [the technical guide](docs/TECHNICAL.md).
+The dataset determines timezone geography, not intergroup source ownership. Each responsible intergroup should maintain its own meetings; locations without an intergroup are maintained by the organization responsible for the local listing. An organization-specific ownership filter can further restrict corrections; see [the technical guide](TECHNICAL.md).
 
 ## 3. Correct the listed locations
 
@@ -43,7 +43,7 @@ Review the counts of updated, skipped, and failed locations, then generate the r
 
 The snippet changes TSML's location `timezone` metadata and refreshes TSML's cache. It does not change meeting times, addresses, coordinates, external-source fields, or global WordPress/TSML timezone settings.
 
-US Eastern compatibility values are stored as `America/Kentucky/Louisville`, and US Central values as `America/Chicago`. Other matched IANA timezones are supported. These compatibility mappings do not expand a file's geographic coverage.
+The location timezone is stored exactly as the matched GeoJSON feature's `properties.tzid`. For example, a New York polygon match stores `America/New_York`, a Louisville match stores `America/Kentucky/Louisville`, and a Tell City match stores `America/Indiana/Tell_City`. No regional normalization or alias replacement is applied. An existing value is excluded from correction only when it exactly matches the source identifier, even if another identifier follows the same current clock rules. File selection determines geographic coverage; the stored identifier does not expand it.
 
 ## 4. Optional: correct during saves
 

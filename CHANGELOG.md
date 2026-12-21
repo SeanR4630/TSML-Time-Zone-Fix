@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- Store the matched GeoJSON feature's `properties.tzid` exactly, removing regional normalization and alias replacement.
+- Compare existing location identifiers exactly with the source, including when regions share current clock rules.
+- Preserve identifiers from existing 1.2.x compiled uploads using their retained `source_zone`; no re-upload is required.
+- Invalidate pre-1.3.0 reports to prevent applying old normalized targets.
+- Display exact identifiers in the report and explain the new storage behavior in the guides.
+- Move TECHNICAL.md and US-GEODATA.md into the repository root and update documentation/build links.
+
 ## 1.2.1
 
 - Display history actors and authorizing administrators by WordPress display name.

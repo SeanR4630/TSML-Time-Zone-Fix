@@ -1,4 +1,4 @@
-# Time Zone Fix — version 1.2.1
+# Time Zone Fix — version 1.3.0
 
 Adds **Meetings → Time Zone Fix** with administrator-uploaded time zone geodata, reports, manual corrections, optional save-time and scheduled corrections, and an on-demand history of the latest **500** successful changes.
 
@@ -104,7 +104,9 @@ Scheduled corrections use the same filtering, verification, logging, and cache r
 
 Coverage is determined entirely by uploaded files. There is no built-in Kentucky, U.S., or worldwide coverage. No meeting coordinates are sent to Geoapify or any other service.
 
-The lookup supports valid IANA time zones recognized by PHP, including Mountain, Pacific, Arizona, Alaska, Hawaii, and international zones. New writes use the matched file's IANA identifier, with existing US Eastern/Central compatibility mappings preserved: Eastern aliases use `America/Kentucky/Louisville`; Central aliases use `America/Chicago`. Common US aliases are recognized. Already-correct values are excluded from correction.
+The lookup accepts valid IANA time zones recognized by PHP, including international identifiers and aliases, and stores the exact matched GeoJSON `properties.tzid`. Validation does not rewrite or normalize the identifier. New York, Louisville, Tell City, and other distinct IANA regions retain their own identifiers. Existing values are excluded only when they match that identifier exactly; sharing current clock rules does not make two identifiers identical.
+
+Uploads compiled by versions 1.2.0/1.2.1 already retain the original identifier in `source_zone`. Version 1.3.0 reads this original value instead of the older normalized cache field, so those uploads do not need to be added again. A changed identifier-storage policy invalidates older previews; generate a fresh report after upgrading. Existing location values are changed only by a correction operation, and old history records are retained unchanged.
 
 Geoapify packages boundaries derived from [Timezone Boundary Builder](https://github.com/evansiroky/timezone-boundary-builder) and OpenStreetMap contributors under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Retain source attribution and replace files when boundaries change. The dataset is provided by the administrator and is not bundled in the snippet/plugin. `BOUNDARY-LICENSE.txt` records data-source/license guidance. City/state text is display-only and never determines a timezone.
 
