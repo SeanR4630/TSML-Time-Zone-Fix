@@ -1,0 +1,9 @@
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+/tmp/
+/build/
+/uploads/
+*.geojson
+*.lookup.json
