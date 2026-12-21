@@ -4,6 +4,8 @@
 
 Adds **Meetings → Time Zone Fix** so administrators can find and correct missing or incorrect location timezones using each location's coordinates and administrator-uploaded GeoJSON boundaries.
 
+THIS UTILITY PROVIDES NO VALUE UNLESS YOUR ORGANIZATION SUPPORTS TSML MEETING LOCATIONS ACROSS MULTIPLE TIME ZONES. PROPER USE OF THE TSML TIME ZONE SETTING IS SUFFICIENT WHEN ONLY ONE TIME ZONE IS INVOLVED.
+
 ## Start here
 
 - [Installation and updates](INSTALLATION.md)
